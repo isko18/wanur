@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>WA Local UI (React + JWT) — Polished (FIXED)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <style>
+    /* =========================================================
+       WhatsApp‑like UI — fully responsive, light/dark, mobile‑first
+       ========================================================= */
+    :root{
+      /* Light theme */
+      --bg:           #efeae2;         /* chat bg */
+      --panel:        #ffffff;         /* cards/panels */
+      --b:            #e6e6e6;         /* borders */
+      --muted:        #667781;         /* secondary text */
+      --primary:      #128c7e;         /* topbar */
+      --primary-deep: #075e54;         /* buttons */
+      --accent:       #25d366;         /* online/cta */
+      --mine:         #d9fdd3;         /* my bubble */
+      --theirs:       #ffffff;         /* their bubble */
+      --ticks:        #8696a0;         /* checkmarks */
+      --ticks-blue:   #53bdeb;         /* delivered/seen */
+      --shadow:       0 1px 2px rgba(0,0,0,.08), 0 6px 20px rgba(0,0,0,.06);
+      --mask:         rgba(0,0,0,.35); /* mobile overlay */
+      --danger:       #b00020;
+      --link:         #0274ff;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:           #0b141a;
+        --panel:        #111b21;
+        --b:            #1f2c33;
+        --muted:        #8696a0;
+        --primary:      #1f2c33;
+        --primary-deep: #085373;
+        --accent:       #00a884;
+        --mine:         #005c4b;
+        --theirs:       #202c33;
+        --ticks:        #8696a0;
+        --ticks-blue:   #53bdeb;
+        --shadow:       0 1px 2px rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.25);
+        --mask:         rgba(0,0,0,.6);
+        --danger:       #ff4d4f;
+        --link:         #61a8ff;
+      }
+    }
+
+    *{box-sizing:border-box}
+    html, body { height:100%; background:var(--bg); }
+    body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color:#111; }
+    @media (prefers-color-scheme: dark){ body{ color:#e9edef; } }
+
+    /* Base mobile-overlay element (hidden on desktop) */
+    .overlay{ position:fixed; inset:0; background:var(--mask); display:none; z-index:90 }
+
+    /* ===== Shell ===== */
+    #wrap{ position:relative; height:100dvh; height:100vh; display:grid; grid-template-columns: minmax(320px, 360px) 1fr; overflow:hidden; }
+
+    /* ===== Sidebar (Chats) ===== */
+    aside{ position:relative; display:grid; grid-template-rows: auto auto auto 1fr; min-width:300px; min-height:0; background:var(--panel); border-right:1px solid var(--b); }
+    header.aside{ background:var(--primary); color:#fff; padding:14px 12px; display:flex; align-items:center; gap:8px; justify-content:space-between; box-shadow:var(--shadow); position:relative; z-index:2; }
+    header.aside .title{ display:flex; align-items:center; gap:10px; font-weight:700; }
+    header.aside button.icon{ appearance:none; background:transparent; border:0; color:#fff; cursor:pointer; padding:8px; border-radius:8px; }
+    header.aside button.icon:hover{ background:rgba(255,255,255,.1) }
+
+    #status{ padding:10px 12px; font-size:13px; color:#fff; background:linear-gradient(0deg, var(--primary-deep), var(--primary)); }
+
+    .search{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--b); background:var(--panel); }
+    .search input{ flex:1; padding:10px 12px; border-radius:10px; border:1px solid var(--b); outline:none; background:transparent; color:inherit; }
+
+    #qr{ display:none; max-width:260px; border:1px solid var(--b); margin:10px auto; border-radius:8px; }
+    #chats{ overflow:auto; min-height:0; }
+
+    .chat{ padding:10px 14px; display:grid; grid-template-columns: 56px 1fr auto; gap:10px; align-items:center; cursor:pointer; border-bottom:1px solid var(--b); background:var(--panel); transition: background .15s ease; }
+    .chat:hover{ background:rgba(0,0,0,.03) }
+    @media (prefers-color-scheme: dark){ .chat:hover{ background:rgba(255,255,255,.03) } }
+    .avatar{ width:48px; height:48px; border-radius:50%; background:#e0e0e0; color:#555; display:flex; align-items:center; justify-content:center; font-weight:700; overflow:hidden; }
+    @media (prefers-color-scheme: dark){ .avatar{ background:#2a3942; color:#cfd9de } }
+    .meta{ min-width:200px; overflow:hidden }
+    .name{ font-weight:700; font-size:15px; color:inherit; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .preview{ font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .right{ justify-self:end; text-align:right }
+    .time{ font-size:12px; color:var(--muted) }
+    .badge{ min-width:20px; height:20px; padding:0 6px; line-height:20px; border-radius:10px; background:var(--accent); color:#fff; font-size:12px; display:inline-block; margin-top:6px }
+
+    /* ===== Main (Chat) ===== */
+    main{ position:relative; display:grid; grid-template-rows: auto 1fr auto; min-width: 480px; min-height:0; background:var(--panel) }
+    header.main{ padding:10px 12px; border-left:1px solid var(--b); border-bottom:1px solid var(--b); display:flex; align-items:center; gap:12px; background:var(--panel); position:relative; z-index:1 }
+    .peer-avatar{ width:40px; height:40px; border-radius:50%; background:#e0e0e0; color:#555; display:flex; align-items:center; justify-content:center; font-weight:700 }
+    @media (prefers-color-scheme: dark){ .peer-avatar{ background:#2a3942; color:#cfd9de } }
+    .peer-meta{ display:flex; flex-direction:column; min-width:0 }
+    .peer-name{ font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .peer-sub{ font-size:12px; color:var(--muted) }
+    .main .left-icon{ display:none }
+
+    /* Chat background like WA */
+    #chatWindow{ position:relative; display:flex; flex-direction:column; min-height:0; overflow:hidden; background: var(--bg) url('https://raw.githubusercontent.com/thiagobraga/whatsapp-web-clone/master/src/assets/chat-bg.png') repeat; }
+    #msgScroll{ flex:1; min-height:0; overflow:auto; padding: 24px clamp(12px, 6vw, 8%) 16px; display:flex; flex-direction:column; gap:6px; scroll-behavior:smooth }
+
+    .day-sep{ align-self:center; background:#e1f3ff; color:#3b4a54; font-size:12px; padding:4px 10px; border-radius:10px; margin:8px 0; box-shadow:var(--shadow) }
+    @media (prefers-color-scheme: dark){ .day-sep{ background:#1f2c33; color:#c4d1d9 } }
+
+    .row{ display:flex }
+    .bubble{ max-width: clamp(220px, 60ch, 68%); position:relative; padding:6px 76px 6px 10px; border-radius:8px; font-size:14px; line-height:1.35; box-shadow:0 1px 0 rgba(0,0,0,0.06); word-wrap:break-word; }
+    .mine{ background:var(--mine); align-self:flex-end; margin-left:auto }
+    .theirs{ background:var(--theirs); border:1px solid var(--b) }
+
+    .mine::after, .theirs::after{ content:''; position:absolute; bottom:0; width:0; height:0; }
+    .mine::after{ right:-6px; border-left:6px solid var(--mine); border-top:6px solid transparent }
+    .theirs::after{ left:-6px; border-right:6px solid var(--theirs); border-top:6px solid transparent }
+
+    .bubble .media{ display:block; max-width: clamp(220px, 40vw, 420px); width:100%; border-radius:8px; margin:4px 0 }
+    audio.media, video.media{ width:min(420px,100%); }
+    .meta-line{ position:absolute; right:10px; bottom:4px; display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px }
+    .ticks{ display:inline-flex; gap:2px }
+    .tick{ width:16px; height:16px; display:inline-block }
+    .tick svg{ display:block }
+
+    /* Call log bubble (missed/answered) */
+    .bubble.call{ display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:16px; font-size:13px; max-width:fit-content; box-shadow:none; }
+    .bubble.call::before{ content:''; width:16px; height:16px; display:inline-block; opacity:.85; background:currentColor; -webkit-mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V21a1 1 0 01-1 1C10.4 22 2 13.6 2 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.24 1.01l-2.2 2.2z"/></svg>') no-repeat center/contain; mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="white" d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V21a1 1 0 01-1 1C10.4 22 2 13.6 2 3a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.24 1.01l-2.2 2.2z"/></svg>') no-repeat center/contain; }
+    .bubble.call .meta-line{ display:none }
+
+    /* Composer */
+    #composer{ display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--b); background:#f0f2f5 }
+    @media (prefers-color-scheme: dark){ #composer{ background:#1f2c33 } }
+    #composer .box{ flex:1; display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--b); border-radius:12px; padding:6px 10px }
+    #composer input[type="text"]{ flex:1; padding:8px 6px; border:0; outline:none; background:transparent; color:inherit }
+    #composer button{ padding:10px 14px; border:0; border-radius:12px; background:var(--primary-deep); color:#fff; cursor:pointer; box-shadow:var(--shadow) }
+    #composer button[disabled]{ opacity:.6; cursor:not-allowed }
+    #composer .icon{ appearance:none; background:transparent; border:0; cursor:pointer; color:var(--muted) }
+
+    .drop-hint{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:var(--mask); color:#fff; font-weight:700; z-index:5 }
+    .drop-hint.show{ display:flex }
+
+    /* Login */
+    #login{ max-width:380px; margin:56px auto; display:flex; gap:10px; flex-direction:column; background:var(--panel); border:1px solid var(--b); border-radius:12px; padding:16px; box-shadow:var(--shadow) }
+    #login h2{ margin:0 0 6px }
+    #login input{ padding:10px 12px; border-radius:10px; border:1px solid var(--b); outline:none; background:transparent; color:inherit }
+    #login button{ padding:10px 14px; border:0; border-radius:10px; background:var(--primary-deep); color:#fff; cursor:pointer }
+    #error{ color:var(--danger); white-space:pre-wrap; min-height:1.2em }
+
+    /* ===== Mobile / Narrow ===== */
+    @media (max-width: 980px){
+      #wrap{ grid-template-columns: 1fr; }
+      main{ min-width:0 }
+      /* Sidebar becomes an overlay panel */
+      aside{ position:absolute; inset:0; z-index:100; width:100%; height:100%; transform:translateX(-100%); transition: transform .25s ease; box-shadow:var(--shadow) }
+      aside.show{ transform:translateX(0) }
+      .overlay{ position:absolute; inset:0; background:var(--mask); display:none; }
+      .overlay.show{ display:block }
+
+      /* Chat header: show back icon */
+      .main .left-icon{ display:inline-flex }
+    }
+  </style>
+</head>
+<body>
+  <div id="root" aria-live="polite"></div>
+
+  <!-- React + Socket.IO (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/socket.io-client@4.7.5/dist/socket.io.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useEffect, useMemo, useRef, useState } = React;
+
+    // ==== Константы API (оставьте как есть либо отредактируйте под окружение) ====
+    const DRF_BASE = "http://127.0.0.1:8000/api";   // DRF
+    const WA_BASE  = "http://localhost:3100";       // Node‑сервер
+
+    // ==== Утилиты ====
+    async function fetchJSON(url, opts={}){
+      const r = await fetch(url, opts);
+      const text = await r.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { raw:text }; }
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}: ${JSON.stringify(data)}`);
+      return data;
+    }
+
+    const fmtTime = (ts)=> ts ? new Date(ts*1000).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}) : '';
+    const fmtDate = (d)=> d.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'2-digit' });
+    const fmtDayKey = (ts)=>{ const d=new Date(ts*1000); d.setHours(0,0,0,0); return d.getTime(); };
+    const fmtDayLabel = (ts)=>{ const d=new Date(ts*1000); const t=new Date(); t.setHours(0,0,0,0); const dd=new Date(d); dd.setHours(0,0,0,0); const diff=(dd-t)/86400000; if(diff===0) return 'Сегодня'; if(diff===-1) return 'Вчера'; return fmtDate(d); };
+
+    // Более щадящий «бип»: общий AudioContext
+    const AudioCtx = (()=>{ let ctx=null; return { get(){ if (!ctx) { try{ ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch{} } return ctx; } }; })();
+    const beep = ()=>{ const ctx = AudioCtx.get(); if (!ctx) return; const o=ctx.createOscillator(), g=ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value=880; o.type='sine'; g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.05, ctx.currentTime+0.01); o.start(); setTimeout(()=>{ g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.2); o.stop(ctx.currentTime+0.25); }, 150); };
+
+    const CheckIcon = ({state})=>{ if(state==null) return null; const color = state===3? 'var(--ticks-blue)' : 'var(--ticks)'; const two = state>=2; const one = state>=1; return (
+      <span className="ticks" aria-label={state===3? 'Прочитано' : state===2? 'Доставлено' : 'Отправлено'}>
+        {two && (<span className="tick" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path fill={color} d="M0 12l2-2 5 5L22 0l2 2L7 19z"/></svg></span>)}
+        {one && (<span className="tick" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24"><path fill={color} d="M0 12l2-2 5 5L22 0l2 2L7 19z"/></svg></span>)}
+      </span>
+    ); };
+
+    const Avatar = ({name, size=48})=>{
+      const initials=(name||'').trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||'W';
+      const style={ width:size, height:size, borderRadius:'50%', background:'#e0e0e0', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, color:'#555' };
+      return <div className="avatar" style={style} aria-hidden="true">{initials}</div>;
+    };
+
+    // Универсальная загрузка медиа (stream blob ИЛИ JSON dataUrl)
+    function filenameFromDisposition(hdr=''){
+      const m = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(hdr);
+      try { return m ? decodeURIComponent(m[1]) : null; } catch { return m?.[1] || null; }
+    }
+    async function fetchMediaFlexible(url, authHeader){
+      const r = await fetch(url, { headers: authHeader });
+      const ct = (r.headers.get('Content-Type') || '').toLowerCase();
+      if (r.ok && !ct.includes('application/json')) {
+        const blob = await r.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const filename = filenameFromDisposition(r.headers.get('Content-Disposition')||'');
+        return { kind:'blob', objectUrl, mimetype: blob.type || 'application/octet-stream', filename };
+      }
+      const j = await r.json();
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}: ${JSON.stringify(j)}`);
+      return { kind:'json', dataUrl: j.dataUrl, mimetype: j.mimetype, filename: j.filename || null };
+    }
+
+    function useAutoscroll(ref){
+      const stickBottomRef = useRef(true);
+      useEffect(()=>{
+        const el=ref.current; if(!el) return;
+        const onScroll=()=>{
+          const nearBottom=(el.scrollHeight - el.scrollTop - el.clientHeight) < 120; stickBottomRef.current = nearBottom;
+        };
+        el.addEventListener('scroll', onScroll, { passive:true });
+        return ()=> el.removeEventListener('scroll', onScroll);
+      },[]);
+      const scrollMaybe = ()=>{ const el=ref.current; if(!el) return; if(stickBottomRef.current) el.scrollTop = el.scrollHeight; };
+      return scrollMaybe;
+    }
+
+    function useIsMobile(){
+      const [isMobile, setMobile] = useState(window.matchMedia('(max-width: 980px)').matches);
+      useEffect(()=>{
+        const mq=window.matchMedia('(max-width: 980px)');
+        const h=()=>setMobile(mq.matches);
+        if (mq.addEventListener) mq.addEventListener('change', h); else mq.addListener(h);
+        return ()=>{ if (mq.removeEventListener) mq.removeEventListener('change', h); else mq.removeListener(h); };
+      },[]);
+      return isMobile;
+    }
+
+    // ==== Компонент сообщения ====
+    function Message({ m, token }){
+      const [media, setMedia] = useState(m.localDataUrl ? { mimetype:m.localMimetype, dataUrl:m.localDataUrl, filename:m.localFilename } : null);
+
+      useEffect(()=>{
+        let cancel=false; let revokeUrl=null;
+        (async ()=>{
+          // FIX: грузим медиа только если у сообщения действительно есть медиа
+          if (media || !m?.hasMedia || !m?.id) return;
+          try{
+            const auth = { Authorization:`Bearer ${token}` };
+            const url = `${WA_BASE}/api/messages/media/${encodeURIComponent(m.id)}`;
+            const d = await fetchMediaFlexible(url, auth);
+            if (cancel) return;
+            if (d.kind === 'blob') { revokeUrl = d.objectUrl; setMedia({ mimetype:d.mimetype, dataUrl:d.objectUrl, filename:d.filename }); }
+            else { setMedia({ mimetype:d.mimetype, dataUrl:d.dataUrl, filename:d.filename }); }
+          }catch(e){ console.warn('media load failed', e.message); }
+        })();
+        return ()=>{ cancel=true; if (revokeUrl) URL.revokeObjectURL(revokeUrl); };
+      }, [m?.id, m?.hasMedia, token]);
+
+      const isCall = (m && (m.type && /call/i.test(m.type))) || (m && !m.hasMedia && /^\d{1,2}:\d{2}$/.test((m.body||'').trim()));
+
+      return (
+        <div className="row" style={{justifyContent: m.fromMe? 'flex-end':'flex-start'}}>
+          <div className={"bubble "+(m.fromMe? 'mine':'theirs') + (isCall ? ' call' : '')} role="group" aria-label={m.fromMe? 'Ваше сообщение' : 'Сообщение собеседника'}>
+            {m.body && <div style={{paddingRight:6, whiteSpace:'pre-wrap'}}>{m.body}</div>}
+            {media && (
+              media.mimetype?.startsWith('image/') ? (
+                <img className="media" src={media.dataUrl} alt={media.filename||'image'} loading="lazy" />
+              ) : media.mimetype?.startsWith('video/') ? (
+                <video className="media" src={media.dataUrl} controls preload="metadata" />
+              ) : media.mimetype?.startsWith('audio/') ? (
+                <audio className="media" src={media.dataUrl} controls preload="metadata" />
+              ) : (
+                <a className="media" href={media.dataUrl} download={media.filename||'file'}>{media.filename||'Скачать файл'}</a>
+              )
+            )}
+            <div className="meta-line">
+              <span>{fmtTime(m.timestamp)}</span>
+              {m.fromMe && <CheckIcon state={m.ack}/>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ==== Приложение ====
+    function App(){
+      // auth
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [token, setToken] = useState(null);
+      const [error, setError] = useState('');
+
+      // ui
+      const [status, setStatus] = useState('—');
+      const [qr, setQr] = useState(null);
+      const [sidebarOpen, setSidebarOpen] = useState(true);
+      const isMobile = useIsMobile();
+
+      // chats/messages
+      const [chats, setChats] = useState([]); // {id,name,isGroup, unread, lastTs, lastMessage}
+      const [filter, setFilter] = useState('');
+      const [currentChat, setCurrentChat] = useState(null);
+      const [messages, setMessages] = useState([]);
+
+      // inputs
+      const [text, setText] = useState('');
+      const fileRef = useRef();
+
+      // refs
+      const socketRef = useRef(null);
+      const chatMapRef = useRef(new Map());
+      const currentChatIdRef = useRef(null); // FIX: актуальный чат внутри WS‑хендлеров
+      useEffect(()=>{ currentChatIdRef.current = currentChat?.id || null; }, [currentChat]);
+
+      // scroll
+      const scrollRef = useRef(null);
+      const scrollMaybe = useAutoscroll(scrollRef);
+      const scrollMaybeRef = useRef(()=>{});
+      useEffect(()=>{ scrollMaybeRef.current = scrollMaybe; }, [scrollMaybe]);
+
+      const canSend = Boolean(token && currentChat && status==='connected');
+      const showErr = (m)=> setError(String(m||''));
+      const clearErr = ()=> setError('');
+
+      // Авторазрешение уведомлений и восстановление токена
+      useEffect(()=>{
+        if ('Notification' in window && Notification.permission==='default'){
+          try{ Notification.requestPermission(); }catch{}
+        }
+        const saved = localStorage.getItem('wa_jwt');
+        if (saved) setToken(saved);
+      }, []);
+
+      useEffect(()=>{ if (isMobile) setSidebarOpen(!currentChat); else setSidebarOpen(true); }, [isMobile, currentChat]);
+
+      function notifyIfNeeded(msg, chatName){
+        if (!('Notification' in window)) return;
+        if (document.hasFocus() && !document.hidden) return;
+        if (Notification.permission !== 'granted') return;
+        if (msg.fromMe) return;
+        const body = msg.body ? (msg.body.length>120 ? msg.body.slice(0,117)+'...' : msg.body) : (msg.type ? `(${msg.type})` : 'Новое сообщение');
+        try { new Notification(chatName || 'Новый чат', { body }); } catch {}
+      }
+
+      const sortedChats = ()=> {
+        const arr = Array.from(chatMapRef.current.values());
+        arr.sort((a,b)=> (b.lastTs||0) - (a.lastTs||0));
+        return arr;
+      };
+
+      function upsertChat(c){
+        const map = chatMapRef.current;
+        const ex = map.get(c.id) || { id:c.id, name:c.name||c.id, isGroup:!!c.isGroup, unread:0, lastTs:0, lastMessage:'' };
+        const next = { ...ex, ...c };
+        map.set(c.id, next);
+        setChats(sortedChats());
+      }
+      function bumpChatFromMsg(m){
+        const map = chatMapRef.current;
+        const ex = map.get(m.from) || { id:m.from, name:m.from, unread:0, lastTs:0, lastMessage:'' };
+        ex.lastTs = m.timestamp || Math.floor(Date.now()/1000);
+        ex.lastMessage = m.body || (m.hasMedia ? (m.type || 'медиа') : ex.lastMessage);
+        if (!(currentChatIdRef.current && currentChatIdRef.current===m.from) && !m.fromMe) ex.unread = (ex.unread||0)+1;
+        map.set(m.from, ex);
+        setChats(sortedChats());
+      }
+      function clearUnread(id){
+        const map = chatMapRef.current; const ex = map.get(id); if(!ex) return;
+        ex.unread = 0; map.set(id, ex); setChats(sortedChats());
+      }
+
+      // ====== ЛОГИН ======
+      async function onLogin(){
+        clearErr();
+        try{
+          if (!email || !password) return showErr('Введите email и пароль');
+          const data = await fetchJSON(`${DRF_BASE}/users/auth/login/`, {
+            method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ email, password })
+          });
+          const t = data.access || data.token || data.jwt;
+          if (!t) return showErr('В ответе нет access токена');
+          setToken(t);
+          localStorage.setItem('wa_jwt', t);
+        }catch(e){ showErr(e.message); }
+      }
+
+      function onLogout(){
+        try { socketRef.current?.disconnect(); } catch {}
+        localStorage.removeItem('wa_jwt');
+        setToken(null); setCurrentChat(null); setMessages([]); setStatus('—'); setQr(null);
+        chatMapRef.current = new Map(); setChats([]);
+      }
+
+      // ====== Управление Socket.IO: создаем соединение, когда есть token ======
+      useEffect(()=>{
+        if (!token) return;
+        if (socketRef.current?.connected || socketRef.current?.connecting) return;
+
+        const s = window.io(WA_BASE, {
+          auth: { token },
+          transports: ['websocket'],
+          reconnection: true,
+          reconnectionAttempts: Infinity,
+          reconnectionDelay: 500,
+          reconnectionDelayMax: 5000,
+        });
+        socketRef.current = s;
+
+        s.on('reconnect_attempt', ()=> { s.auth = { token }; });
+        s.on('connect_error', (e)=> showErr('WebSocket: '+e.message));
+        s.on('connect', ()=> clearErr());
+
+        s.on('joined', async () => {
+          try { await fetchJSON(`${WA_BASE}/api/start`, { method:'POST', headers:{ Authorization:`Bearer ${token}` } }); } catch(e){ showErr(e.message); }
+        });
+
+        s.on('wa:status', async ({ status, qr }) => {
+          setStatus(status); setQr(qr||null);
+          if (status === 'connected'){
+            try{
+              const list = await fetchJSON(`${WA_BASE}/api/chats`, { headers:{ Authorization:`Bearer ${token}` } });
+              chatMapRef.current = new Map();
+              list.forEach(c => chatMapRef.current.set(c.id, { ...c, unread:0, lastTs:0, lastMessage:'' }));
+              setChats(sortedChats());
+            }catch(e){ showErr(e.message); }
+          }
+        });
+
+        // FIX: не опираемся на устаревший currentChat из замыкания — читаем ref
+        s.on('wa:message', (m) => {
+          if (!chatMapRef.current.has(m.from)) upsertChat({ id:m.from, name:m.from });
+          bumpChatFromMsg(m);
+
+          if (currentChatIdRef.current && m.from === currentChatIdRef.current){
+            setMessages(prev => { const next = prev.concat(m); setTimeout(()=>scrollMaybeRef.current(), 0); return next; });
+          } else {
+            const chatName = (chatMapRef.current.get(m.from)?.name) || m.from;
+            notifyIfNeeded(m, chatName); beep();
+          }
+        });
+
+        s.on('wa:ack', ({ id, ack }) => {
+          setMessages(prev => {
+            const i = prev.findIndex(mm => mm.id === id);
+            if (i < 0) return prev;
+            const clone = prev.slice(); clone[i] = { ...clone[i], ack }; return clone;
+          });
+        });
+
+        return ()=>{
+          try {
+            s.off('reconnect_attempt');
+            s.off('connect_error');
+            s.off('connect');
+            s.off('joined');
+            s.off('wa:status');
+            s.off('wa:message');
+            s.off('wa:ack');
+            s.disconnect();
+          } catch{}
+        };
+      }, [token]); // FIX: не завязываемся на currentChat/scrollMaybe
+
+      async function openChat(id){
+        try{
+          const c = chatMapRef.current.get(id) || { id, name:id };
+          setCurrentChat({ id:c.id, name:c.name });
+          clearUnread(id);
+          const msgs = await fetchJSON(`${WA_BASE}/api/messages/${encodeURIComponent(id)}?limit=200`, {
+            headers:{ Authorization:`Bearer ${token}` }
+          });
+          setMessages(msgs);
+          setTimeout(()=>scrollMaybeRef.current(), 0);
+          if (msgs.length) {
+            const lastTs = msgs[msgs.length-1].timestamp || 0;
+            upsertChat({ id, lastTs, lastMessage: msgs[msgs.length-1].body || (msgs[msgs.length-1].hasMedia ? (msgs[msgs.length-1].type||'медиа') : '') });
+          }
+        }catch(e){ showErr(e.message); }
+      }
+
+      async function sendText(){
+        try{
+          if (!canSend || !text.trim()) return;
+          const body = text.trim();
+          setText('');
+          const now = Math.floor(Date.now()/1000);
+          const optimistic = { id:`local-${now}-${Math.random().toString(36).slice(2)}`, from: currentChat.id, body, timestamp: now, ack:0, fromMe:true, type:'chat', hasMedia:false };
+          setMessages(prev => prev.concat(optimistic));
+          upsertChat({ id: currentChat.id, lastTs: now, lastMessage: body });
+          setTimeout(()=>scrollMaybeRef.current(), 0);
+
+          const r = await fetchJSON(`${WA_BASE}/api/send`, {
+            method:'POST',
+            headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
+            body: JSON.stringify({ to: currentChat.id, message: body })
+          });
+          if (r.id){ setMessages(prev => prev.map(x => x.id===optimistic.id ? { ...x, id:r.id } : x)); }
+        }catch(e){ showErr(e.message); }
+      }
+
+      function toDataURL(file){
+        return new Promise((resolve,reject)=>{
+          const fr = new FileReader();
+          fr.onload = ()=> resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(file);
+        });
+      }
+
+      async function sendFile(file){
+        try{
+          const f = file || fileRef.current?.files?.[0];
+          if (!canSend || !f) return;
+          if (f.size > 16 * 1024 * 1024) return showErr('Файл больше 16 МБ — WhatsApp Web не примет.');
+
+          const dataUrl = await toDataURL(f);
+          const m = String(dataUrl).match(/^data:(.+);base64,(.+)$/);
+          if (!m) return showErr('Не удалось прочитать файл');
+          const [, mimetype, dataBase64] = m;
+
+          const now = Math.floor(Date.now()/1000);
+          const optimistic = {
+            id:`local-${now}-${Math.random().toString(36).slice(2)}`,
+            from: currentChat.id,
+            body: f.name,
+            timestamp: now,
+            ack:0,
+            fromMe:true,
+            type:'document',
+            hasMedia:true,
+            localDataUrl: dataUrl,
+            localMimetype: mimetype,
+            localFilename: f.name
+          };
+          setMessages(prev => prev.concat(optimistic));
+          upsertChat({ id: currentChat.id, lastTs: now, lastMessage: f.name });
+          setTimeout(()=>scrollMaybeRef.current(), 0);
+
+          const r = await fetchJSON(`${WA_BASE}/api/send-media`, {
+            method:'POST',
+            headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
+            body: JSON.stringify({ to: currentChat.id, filename:f.name, mimetype, dataBase64 })
+          });
+          if (r.id){
+            setMessages(prev => prev.map(x => x.id===optimistic.id ? { ...x, id:r.id, localDataUrl:undefined, localMimetype:undefined, localFilename:undefined } : x));
+          }
+          if (!file) { if (fileRef.current) fileRef.current.value = ''; }
+        }catch(e){ showErr(e.message); }
+      }
+
+      function onDrop(e){ e.preventDefault(); if (!canSend) return; const f = e.dataTransfer?.files?.[0]; if (f) sendFile(f); }
+      function onDragOver(e){ e.preventDefault(); }
+
+      const grouped = useMemo(()=>{
+        const out=[]; let lastKey=null;
+        messages.forEach(m=>{
+          const key = fmtDayKey(m.timestamp||Math.floor(Date.now()/1000));
+          if (key!==lastKey){ out.push({ sep:true, key, ts:m.timestamp||Math.floor(Date.now()/1000) }); lastKey=key; }
+          out.push({ msg:m });
+        });
+        return out;
+      }, [messages]);
+
+      const niceStatus = {
+        'connected': 'Подключено',
+        'pending_qr': 'Ожидает сканирования QR',
+        'disconnected_auth': 'Ошибка авторизации (перевыпустите сеанс в WA)',
+        'disconnected': 'Отключено',
+        '—': '—'
+      }[status] || status;
+
+      // ====== Виды ======
+      if (!token){
+        return (
+          <div id="login" role="form" aria-label="Логин">
+            <h2>Вход (DRF JWT)</h2>
+            <input value={email} onChange={e=>setEmail(e.target.value)} type="email" placeholder="Email" autoComplete="username" />
+            <input value={password} onChange={e=>setPassword(e.target.value)} type="password" placeholder="Пароль" autoComplete="current-password" />
+            <button onClick={onLogin}>Войти</button>
+            <div id="error" aria-live="polite">{error}</div>
+          </div>
+        );
+      }
+
+      const filteredChats = chats.filter(c=> (c.name||c.id).toLowerCase().includes(filter.trim().toLowerCase()));
+
+      return (
+        <div id="wrap" onDrop={onDrop} onDragOver={onDragOver}>
+          {/* Mobile overlay backdrop */}
+          <div className={"overlay "+(isMobile && sidebarOpen ? 'show':'')} onClick={()=>setSidebarOpen(false)} aria-hidden={!sidebarOpen}></div>
+
+          <aside className={isMobile && sidebarOpen ? 'show' : ''} aria-label="Список чатов" aria-hidden={isMobile && !sidebarOpen}>
+            <header className="aside">
+              <div className="title">
+                <button className="icon" title="Меню" aria-label="Меню" onClick={()=>alert('Добавьте действия меню под себя')}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                </button>
+                <strong>WhatsApp</strong>
+              </div>
+              <button className="icon" title="Выйти" aria-label="Выйти" onClick={onLogout}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </button>
+            </header>
+            <div id="status">Статус: {niceStatus}</div>
+
+            <div className="search">
+              <input type="text" placeholder="Поиск по чатам" value={filter} onChange={e=>setFilter(e.target.value)} />
+            </div>
+
+            <img id="qr" alt="QR для подключения" style={{display: status==='pending_qr' && qr ? 'block':'none'}} src={qr||''} />
+
+            <div id="chats" role="list">
+              {filteredChats.map(c=> (
+                <div key={c.id} className="chat" role="listitem" onClick={()=>{ openChat(c.id); if(isMobile) setSidebarOpen(false); }}>
+                  <div className="avatar" aria-hidden="true">{(c.name||c.id).slice(0,1).toUpperCase()}</div>
+                  <div className="meta">
+                    <div className="name">{c.name||c.id}</div>
+                    <div className="preview">{c.lastMessage || '\u00A0'}</div>
+                  </div>
+                  <div className="right">
+                    <div className="time">{c.lastTs? fmtTime(c.lastTs): ''}</div>
+                    {c.unread>0 && <span className="badge" aria-label={`${c.unread} непрочитанных`}>{c.unread}</span>}
+                  </div>
+                </div>
+              ))}
+              {filteredChats.length===0 && (
+                <div style={{padding:'24px', color:'var(--muted)'}}>Ничего не найдено</div>
+              )}
+            </div>
+          </aside>
+
+          <main role="main" aria-label="Окно чата">
+            <header className="main">
+              {currentChat ? (
+                <>
+                  {/* Back for mobile */}
+                  <button className="icon left-icon" title="Назад к чатам" aria-label="Назад" onClick={()=>setSidebarOpen(true)}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <div className="peer-avatar">{(currentChat.name||currentChat.id).slice(0,1).toUpperCase()}</div>
+                  <div className="peer-meta">
+                    <div className="peer-name" title={currentChat.name||currentChat.id}>{currentChat.name||currentChat.id}</div>
+                    <div className="peer-sub">в сети</div>
+                  </div>
+                </>
+              ) : (<strong style={{padding:'6px 0'}}>Выберите чат</strong>)}
+            </header>
+
+            <div id="chatWindow">
+              <div className="drop-hint" id="dropHint">Перетащите файл сюда</div>
+              <div id="msgScroll" ref={scrollRef}>
+                {currentChat && grouped.length===0 && (
+                  <div style={{margin:'auto', color:'var(--muted)'}}>Сообщений пока нет</div>
+                )}
+                {grouped.map((g, idx)=> g.sep ? (
+                  <div className="day-sep" key={'sep-'+g.key}>{fmtDayLabel(g.ts)}</div>
+                ) : (
+                  <Message key={g.msg.id || ('local-'+idx)} m={g.msg} token={token} />
+                ))}
+              </div>
+            </div>
+
+            <div id="composer" aria-label="Поле ввода сообщения">
+              <div className="box">
+                <button className="icon" title="Эмодзи" aria-label="Эмодзи" onClick={()=>alert('Добавьте ваш пикер эмодзи при желании 🙂')}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                </button>
+                <input type="text" placeholder="Сообщение"
+                       value={text}
+                       onChange={e=>setText(e.target.value)}
+                       onKeyDown={e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); if(canSend && !(fileRef.current?.files?.length)) sendText(); } }} />
+                <input type="file" ref={fileRef} style={{display:'none'}} onChange={()=>{ if(fileRef.current?.files?.length) sendFile(); }} />
+                <button className="icon" title="Прикрепить" aria-label="Прикрепить файл" onClick={()=>fileRef.current?.click()}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 1 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66L9.17 18.34a2 2 0 1 1-2.83-2.83l8.49-8.49"/></svg>
+                </button>
+              </div>
+              <button disabled={!canSend} onClick={()=>{ if(fileRef.current?.files?.length) sendFile(); else sendText(); }} aria-label="Отправить">
+                Отправить
+              </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+
+    // UX: показать/скрыть подсказку перетаскивания файла
+    (function(){
+      let over=0; let hint=null;
+      window.addEventListener('dragenter', ()=>{ over++; if(!hint) hint=document.getElementById('dropHint'); if(hint) hint.classList.add('show'); });
+      window.addEventListener('dragleave', ()=>{ over=Math.max(0, over-1); if(over===0 && hint) hint.classList.remove('show'); });
+      window.addEventListener('drop', ()=>{ over=0; if(hint) hint.classList.remove('show'); });
+    })();
+  </script>
+</body>
+</html>
